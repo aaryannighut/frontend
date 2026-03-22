@@ -1,0 +1,38 @@
+import axios from "axios";
+
+const API_URL = "http://127.0.0.1:8000"; // Use your local IP (e.g. 192.168.x.x) if testing on a real mobile device
+
+const api = axios.create({
+    baseURL: API_URL,
+});
+
+// Add a request interceptor to add the JWT token to every request
+api.interceptors.request.use(
+    (config) => {
+        const token = localStorage.getItem("mediai_token");
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    (error) => {
+        return Promise.reject(error);
+    }
+);
+
+// Add a response interceptor to handle 401 errors (unauthorized)
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response && error.response.status === 401) {
+            // Token expired or invalid
+            localStorage.removeItem("mediai_token");
+            if (typeof window !== "undefined") {
+                window.location.href = "/login";
+            }
+        }
+        return Promise.reject(error);
+    }
+);
+
+export default api;
