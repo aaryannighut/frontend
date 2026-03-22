@@ -5,12 +5,14 @@ import { Send, Activity, User, Info, Home } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import api from "@/lib/api";
+import { useTranslation } from "react-i18next";
 
 export default function ChatbotPage() {
     const [messages, setMessages] = useState<any[]>([]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
     const [user, setUser] = useState<any>(null);
+    const { t } = useTranslation();
 
     useEffect(() => {
         const fetchUser = async () => {
@@ -18,11 +20,11 @@ export default function ChatbotPage() {
                 const res = await api.get("/user-profile");
                 setUser(res.data);
                 setMessages([
-                    { role: "assistant", content: `Hello ${res.data.name || "User"}, I'm your AI health assistant. Please describe your symptoms or ask any health-related questions.` }
+                    { role: "assistant", content: `${t("chat_welcome").replace("Hello,", `Hello ${res.data.name || "User"},`)}` }
                 ]);
             } catch (err) {
                 setMessages([
-                    { role: "assistant", content: "Hello, I'm your AI health assistant. Please describe your symptoms or ask any health-related questions." }
+                    { role: "assistant", content: t("chat_welcome") }
                 ]);
             }
         };
@@ -55,7 +57,7 @@ export default function ChatbotPage() {
             setMessages(prev => [...prev, { role: "assistant", content: response.data.response }]);
         } catch (err) {
             console.error("Chat error:", err);
-            setMessages(prev => [...prev, { role: "assistant", content: "I'm having trouble connecting to the medical core. Please check your connection or try again later." }]);
+            setMessages(prev => [...prev, { role: "assistant", content: t("chat_error") }]);
         } finally {
             setLoading(false);
         }
@@ -73,9 +75,9 @@ export default function ChatbotPage() {
                         <Activity className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                        <h2 className="font-bold">MediAI Assistant</h2>
+                        <h2 className="font-bold">{t("ai_assistant")}</h2>
                         <span className="text-xs text-[#00d6ff] font-medium flex items-center gap-1">
-                            <div className="w-2 h-2 rounded-full bg-[#00d6ff] animate-pulse" /> Online
+                            <div className="w-2 h-2 rounded-full bg-[#00d6ff] animate-pulse" /> {t("online")}
                         </span>
                     </div>
                 </div>
@@ -128,7 +130,7 @@ export default function ChatbotPage() {
                         value={input}
                         onChange={e => setInput(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && sendMessage()}
-                        placeholder="Type your message..."
+                        placeholder={t("type_message")}
                         className="w-full bg-white/5 border border-white/10 rounded-full px-6 py-4 pr-16 focus:outline-none focus:border-[#2563eb] transition-all"
                     />
                     <button onClick={sendMessage} className="absolute right-2 p-3 bg-[#2563eb] text-white rounded-full transition-all shadow-[0_0_15px_rgba(37,99,235,0.4)] hover:shadow-[0_0_25px_rgba(37,99,235,0.6)]">

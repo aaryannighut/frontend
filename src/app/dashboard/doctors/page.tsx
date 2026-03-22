@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, MapPin, Star, Calendar, UserCheck, Home, Loader2, CheckCircle2, X } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
+import { useTranslation } from "react-i18next";
 
 export default function DoctorsPage() {
     const [search, setSearch] = useState("");
@@ -12,6 +13,7 @@ export default function DoctorsPage() {
     const [bookingDoc, setBookingDoc] = useState<any>(null);
     const [isBooking, setIsBooking] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+    const { t } = useTranslation();
 
     const initialDoctors = [
         {
@@ -104,10 +106,24 @@ export default function DoctorsPage() {
                 hospital: bookingDoc.hospital,
                 appointmentTime: bookingDoc.available
             });
-            setToast({ message: "Appointment booked successfully.", type: "success" });
+
+            // Store in localStorage for immediate sync (Step 1)
+            const appointment = {
+                doctorName: bookingDoc.name,
+                specialty: bookingDoc.specialty,
+                hospital: bookingDoc.hospital,
+                appointmentTime: bookingDoc.available,
+                date: new Date().toISOString(),
+                status: "booked" // Match backend status
+            };
+            const existing = JSON.parse(localStorage.getItem("appointments") || "[]");
+            existing.push(appointment);
+            localStorage.setItem("appointments", JSON.stringify(existing));
+
+            setToast({ message: t("appointment_success"), type: "success" });
             setBookingDoc(null);
         } catch (err) {
-            setToast({ message: "Booking failed. Try again.", type: "error" });
+            setToast({ message: t("appointment_failed"), type: "error" });
         } finally {
             setIsBooking(false);
             setTimeout(() => setToast(null), 3000);
@@ -122,9 +138,9 @@ export default function DoctorsPage() {
                         <Home className="w-5 h-5 text-gray-400 group-hover:text-white" />
                     </Link>
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight mb-2">Recommended Doctors</h1>
+                        <h1 className="text-3xl font-bold tracking-tight mb-2">{t("recommended_doctors")}</h1>
                         <p className="text-gray-400">
-                            {userLoc ? "Finding specialists near you..." : "Find and book appointments with specialized medical professionals."}
+                            {userLoc ? t("finding_specialists") : t("find_book_desc")}
                         </p>
                     </div>
                 </div>
@@ -132,7 +148,7 @@ export default function DoctorsPage() {
                 <div className="relative w-full md:w-72">
                     <input 
                         type="text" 
-                        placeholder="Search by name or specialty..." 
+                        placeholder={t("search_doctors")} 
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         className="w-full bg-white/5 border border-white/10 rounded-full px-4 py-3 pl-10 focus:outline-none focus:border-[#2563eb]" 
@@ -158,7 +174,7 @@ export default function DoctorsPage() {
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <h3 className="text-xl font-bold">{doc.name}</h3>
-                                        <p className="text-[#00d6ff] text-sm font-medium">{doc.specialty}</p>
+                                        <p className="text-[#00d6ff] text-sm font-medium">{t(doc.specialty.toLowerCase().replace(/\s+/g, '_'))}</p>
                                     </div>
                                     <div className="flex items-center gap-1 bg-white/5 px-2 py-1 rounded border border-white/5">
                                         <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
@@ -170,7 +186,7 @@ export default function DoctorsPage() {
                                     <span>{doc.hospital}</span>
                                     {userLoc && (
                                         <span className="text-xs text-[#00d6ff] ml-auto font-bold">
-                                            {calculateDistance(userLoc.lat, userLoc.lng, doc.lat, doc.lng).toFixed(1)} km away
+                                            {calculateDistance(userLoc.lat, userLoc.lng, doc.lat, doc.lng).toFixed(1)} {t("km_away")}
                                         </span>
                                     )}
                                 </div>
@@ -180,13 +196,13 @@ export default function DoctorsPage() {
                         <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-white/5">
                             <div className="flex-1 flex items-center gap-2 text-sm text-gray-300">
                                 <Calendar className="w-4 h-4 text-[#2563eb]" />
-                                <span>Next available: <strong>{doc.available}</strong></span>
+                                <span>{t("next_available")}: <strong>{doc.available}</strong></span>
                             </div>
                             <button 
                                 onClick={() => setBookingDoc(doc)}
                                 className="bg-white/10 hover:bg-[#2563eb] text-white px-6 py-2 rounded-xl transition-all font-medium text-sm border border-white/5 hover:border-[#2563eb] hover:shadow-[0_0_15px_rgba(37,99,235,0.4)] flex items-center justify-center gap-2"
                             >
-                                <UserCheck className="w-4 h-4" /> Book
+                                <UserCheck className="w-4 h-4" /> {t("book")}
                             </button>
                         </div>
                     </motion.div>
@@ -202,18 +218,18 @@ export default function DoctorsPage() {
                                 <div className="w-20 h-20 bg-[#2563eb]/20 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <Calendar className="w-10 h-10 text-[#2563eb]" />
                                 </div>
-                                <h3 className="text-2xl font-bold text-white">Confirm Appointment</h3>
-                                <p className="text-gray-400">Confirm appointment with <strong>{bookingDoc.name}</strong>?</p>
+                                <h3 className="text-2xl font-bold text-white">{t("confirm_appointment")}</h3>
+                                <p className="text-gray-400">{t("confirm_appointment_with")} <strong>{bookingDoc.name}</strong>?</p>
                                 <div className="bg-white/5 p-4 rounded-2xl border border-white/5 text-sm text-left space-y-2">
-                                    <p className="text-gray-300"><span className="text-gray-500">Doctor:</span> {bookingDoc.name}</p>
-                                    <p className="text-gray-300"><span className="text-gray-500">Specialty:</span> {bookingDoc.specialty}</p>
-                                    <p className="text-gray-300"><span className="text-gray-500">Time:</span> {bookingDoc.available}</p>
+                                    <p className="text-gray-300"><span className="text-gray-500">{t("doctor")}:</span> {bookingDoc.name}</p>
+                                    <p className="text-gray-300"><span className="text-gray-500">{t("specialty")}:</span> {t(bookingDoc.specialty.toLowerCase().replace(/\s+/g, '_'))}</p>
+                                    <p className="text-gray-300"><span className="text-gray-500">{t("time")}:</span> {bookingDoc.available}</p>
                                 </div>
                             </div>
                             <div className="flex gap-3 pt-2">
-                                <button onClick={() => setBookingDoc(null)} className="flex-1 py-4 rounded-2xl bg-white/5 hover:bg-white/10 text-white font-bold transition-all border border-white/5">Cancel</button>
+                                <button onClick={() => setBookingDoc(null)} className="flex-1 py-4 rounded-2xl bg-white/5 hover:bg-white/10 text-white font-bold transition-all border border-white/5">{t("cancel")}</button>
                                 <button onClick={handleBook} disabled={isBooking} className="flex-1 py-4 rounded-2xl bg-[#2563eb] hover:bg-blue-600 text-white font-bold transition-all shadow-lg flex items-center justify-center gap-2">
-                                    {isBooking ? <Loader2 className="w-5 h-5 animate-spin" /> : "Confirm"}
+                                    {isBooking ? <Loader2 className="w-5 h-5 animate-spin" /> : t("confirm")}
                                 </button>
                             </div>
                         </motion.div>

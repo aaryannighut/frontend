@@ -48,11 +48,16 @@ export default function SignupPage() {
             router.push("/dashboard");
         } catch (err: any) {
             console.error("Signup error:", err);
-            const detail = err.response?.data?.detail;
-            if (Array.isArray(detail)) {
-                setError(detail[0]?.msg || "Invalid data provided.");
+            
+            if (err.message && err.message.includes("Backend not reachable")) {
+                setError("Backend server is not running. Please start it.");
             } else {
-                setError(detail || "Network error. Please ensure the backend server is running.");
+                const detail = err.response?.data?.detail;
+                if (Array.isArray(detail)) {
+                    setError(detail[0]?.msg || "Invalid data provided.");
+                } else {
+                    setError(detail || "Signup failed.");
+                }
             }
         } finally {
             setLoading(false);

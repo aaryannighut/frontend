@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
+import { useTranslation } from "react-i18next";
 
 const COMMON_SYMPTOMS = [
     "Fever", "Cough", "Headache", "Stomach Pain", "Nausea",
@@ -20,6 +21,7 @@ export default function SymptomChecker() {
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(false);
     const [user, setUser] = useState<any>(null);
+    const { t } = useTranslation();
 
     useEffect(() => {
         const fetchUser = async () => {
@@ -59,7 +61,7 @@ export default function SymptomChecker() {
         const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
         
         if (!SpeechRecognition) {
-            setVoiceError("Speech recognition not supported.");
+            setVoiceError(t("speech_not_supported"));
             return;
         }
 
@@ -107,7 +109,7 @@ export default function SymptomChecker() {
         recognition.onerror = (event: any) => {
             if (event.error !== 'no-speech') {
                 console.error("Speech Error:", event.error);
-                setVoiceError(`Voice error: ${event.error}`);
+                setVoiceError(`${t("voice_error")} ${event.error}`);
             }
             setIsRecording(false);
         };
@@ -149,6 +151,23 @@ export default function SymptomChecker() {
 
             // Store results in sessionStorage for the results page
             sessionStorage.setItem("lastDiagnosis", JSON.stringify(res.data));
+
+            // Save to persistent localStorage history
+            const newDiagnosis = {
+                disease: res.data.predictions[0]?.disease || "Unknown",
+                confidence: res.data.predictions[0]?.probability || 0,
+                risk_level: res.data.risk_level || "Low Risk",
+                symptoms: selected,
+                timestamp: new Date().toISOString(),
+                predictions: res.data.predictions, // Keep for full report
+                precautions: res.data.precautions,
+                recommendations: res.data.recommendations,
+                emergency: res.data.emergency
+            };
+
+            const history = JSON.parse(localStorage.getItem("diagnosisHistory") || "[]");
+            history.unshift(newDiagnosis); // Add to beginning
+            localStorage.setItem("diagnosisHistory", JSON.stringify(history));
             
             const query = new URLSearchParams({ s: selected.join(",") }).toString();
             router.push(`/dashboard/results?${query}`);
@@ -172,8 +191,8 @@ export default function SymptomChecker() {
                     <Home className="w-5 h-5 text-gray-400 group-hover:text-white" />
                 </Link>
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight mb-2">New Diagnosis</h1>
-                    <p className="text-gray-400">Select or describe your symptoms to receive an AI analysis.</p>
+                    <h1 className="text-3xl font-bold tracking-tight mb-2">{t("new_diagnosis")}</h1>
+                    <p className="text-gray-400">{t("symptom_description")}</p>
                 </div>
             </motion.div>
 
@@ -182,7 +201,7 @@ export default function SymptomChecker() {
                     <div className="relative w-full">
                         <input
                             type="text"
-                            placeholder="Search symptoms..."
+                            placeholder={t("search_symptoms")}
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             className="w-full bg-white/5 border border-white/10 rounded-full px-6 py-4 pl-12 focus:outline-none focus:border-[#2563eb] transition-colors"
@@ -201,7 +220,7 @@ export default function SymptomChecker() {
                 {(isRecording || voiceError) && (
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center space-y-2">
                         <div className="text-sm text-red-500 font-bold h-5">
-                            {isRecording ? "Listening Live..." : voiceError}
+                            {isRecording ? t("listening_live") : voiceError}
                         </div>
                         {isRecording && liveTranscript && (
                             <div className="text-xs text-gray-400 italic bg-white/5 py-2 px-4 rounded-xl border border-white/5 inline-block">
@@ -212,7 +231,7 @@ export default function SymptomChecker() {
                 )}
 
                 <div>
-                    <h3 className="font-semibold mb-4 text-gray-300">Common Symptoms</h3>
+                    <h3 className="font-semibold mb-4 text-gray-300">{t("common_symptoms")}</h3>
                     <div className="flex flex-wrap gap-3">
                         {filtered.map(symp => (
                             <button
@@ -223,10 +242,10 @@ export default function SymptomChecker() {
                                     : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10 hover:text-white'
                                     }`}
                             >
-                                {symp}
+                                {t(symp.toLowerCase().replace(/\s+/g, '_'))}
                             </button>
                         ))}
-                        {filtered.length === 0 && <p className="text-sm text-gray-500">No common symptoms match.</p>}
+                        {filtered.length === 0 && <p className="text-sm text-gray-500">{t("no_matches")}</p>}
                     </div>
                 </div>
 
@@ -241,7 +260,7 @@ export default function SymptomChecker() {
                         : 'bg-gray-800 text-gray-500 cursor-not-allowed'
                         }`}
                 >
-                    {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : <>Analyze Symptoms <ArrowRight className="w-5 h-5" /></>}
+                    {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : <>{t("analyze_symptoms")} <ArrowRight className="w-5 h-5" /></>}
                 </button>
             </motion.div>
 

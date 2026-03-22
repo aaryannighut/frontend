@@ -24,7 +24,14 @@ export default function LoginPage() {
             localStorage.setItem("mediai_token", response.data.access_token);
             router.push("/dashboard");
         } catch (err: any) {
-            setError(err.response?.data?.detail || "Failed to login. Please check your credentials.");
+            console.error("Login error:", err);
+            
+            if (err.message && err.message.includes("Backend not reachable")) {
+                setError("Backend server is not running. Please start it.");
+            } else {
+                const detail = err.response?.data?.detail;
+                setError(detail || "Login failed.");
+            }
         } finally {
             setLoading(false);
         }

@@ -7,8 +7,9 @@ import { motion } from "framer-motion";
 import { AlertTriangle, ShieldCheck, Activity, Brain, Check, UserCheck, Stethoscope, Download } from "lucide-react";
 import Link from "next/link";
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 import api from "@/lib/api";
+import { formatConfidence } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 interface Prediction {
     disease: string;
@@ -24,6 +25,7 @@ interface ResultData {
 }
 
 function ResultsContent() {
+    const { t } = useTranslation();
     const searchParams = useSearchParams();
     const symptomsQuery = searchParams.get("s") || "";
     const symptoms = symptomsQuery ? symptomsQuery.split(",") : [];
@@ -69,15 +71,15 @@ function ResultsContent() {
                 <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 2, ease: "linear" }} className="w-20 h-20 rounded-full border-b-2 border-t-2 border-[#00d6ff] flex items-center justify-center relative">
                     <Brain className="w-8 h-8 text-[#00d6ff]" />
                 </motion.div>
-                <p className="text-xl font-medium animate-pulse text-[#00d6ff]">AI is analyzing your symptoms...</p>
+                <p className="text-xl font-medium animate-pulse text-[#00d6ff]">{t("analyzing_symptoms")}</p>
             </div>
         );
     }
 
     if (!data) return (
         <div className="p-10 text-center space-y-4">
-            <h1 className="text-2xl font-bold italic text-gray-400">No diagnosis data found.</h1>
-            <Link href="/dashboard/symptoms" className="text-[#2563eb] hover:underline font-bold">Try again</Link>
+            <h1 className="text-2xl font-bold italic text-gray-400">{t("no_data_found")}</h1>
+            <Link href="/dashboard/symptoms" className="text-[#2563eb] hover:underline font-bold">{t("try_again")}</Link>
         </div>
     );
 
@@ -85,67 +87,149 @@ function ResultsContent() {
         const pdf = new jsPDF();
         const patientName = user?.name || "Patient";
         const date = new Date().toLocaleDateString();
+        const accentColor = [37, 99, 235]; // #2563eb
         
         // Header
         pdf.setFontSize(22);
-        pdf.setTextColor(37, 99, 235); // #2563eb
-        pdf.text("MediAI Diagnosis Report", 105, 20, { align: "center" });
+        pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("MediAI Healthcare Diagnosis Report", 105, 20, { align: "center" });
+        
+        pdf.setFontSize(10);
+        pdf.setTextColor(100, 100, 100);
+        pdf.setFont("helvetica", "normal");
+        pdf.text("AI Powered Medical Assessment", 105, 26, { align: "center" });
         
         pdf.setDrawColor(200, 200, 200);
-        pdf.line(20, 25, 190, 25);
+        pdf.line(20, 30, 190, 30);
         
-        // Patient Info
-        pdf.setFontSize(12);
+        let yPos = 40;
+
+        // Section: Patient Information
+        pdf.setFontSize(14);
+        pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("Patient Information", 20, yPos);
+        yPos += 8;
+        
+        pdf.setFontSize(11);
         pdf.setTextColor(50, 50, 50);
-        pdf.setFont("helvetica", "bold");
-        pdf.text("Patient Details", 20, 35);
         pdf.setFont("helvetica", "normal");
-        pdf.text(`Patient: ${patientName}`, 20, 42);
-        pdf.text(`Date: ${date}`, 20, 49);
-        pdf.text(`Symptoms: ${symptoms.join(", ")}`, 20, 56);
-        
-        // Diagnosis
+        pdf.text(`Patient Name:`, 20, yPos);
         pdf.setFont("helvetica", "bold");
-        pdf.text("AI Diagnosis Analysis", 20, 70);
-        pdf.setFont("helvetica", "normal");
-        
-        let yPos = 78;
-        data.predictions.forEach((p) => {
-            pdf.text(`${p.disease}: ${p.probability}%`, 30, yPos);
-            yPos += 7;
-        });
-        
-        // Risk
-        pdf.setFont("helvetica", "bold");
-        pdf.text("Risk Level Assessment", 20, yPos + 5);
-        pdf.setFont("helvetica", "normal");
-        pdf.text(data.risk_level, 30, yPos + 12);
-        
-        // Precautions
-        yPos += 25;
-        pdf.setFont("helvetica", "bold");
-        pdf.text("Recommended Precautions", 20, yPos);
-        pdf.setFont("helvetica", "normal");
+        pdf.text(patientName, 50, yPos);
         yPos += 7;
-        data.precautions.forEach((pre) => {
-            pdf.text(`• ${pre}`, 30, yPos);
-            yPos += 7;
-        });
         
-        // Doctor
-        yPos += 5;
+        pdf.setFont("helvetica", "normal");
+        pdf.text(`Report Date:`, 20, yPos);
+        pdf.setFont("helvetica", "bold");
+        pdf.text(date, 50, yPos);
+        yPos += 7;
+        
+        pdf.setFont("helvetica", "normal");
+        pdf.text(`Symptoms:`, 20, yPos);
+        pdf.setFont("helvetica", "bold");
+        const symptomText = symptoms.join(", ");
+        const splitSymptoms = pdf.splitTextToSize(symptomText, 140);
+        pdf.text(splitSymptoms, 50, yPos);
+        yPos += (splitSymptoms.length * 7) + 3;
+
+        pdf.setDrawColor(230, 230, 230);
+        pdf.line(20, yPos, 190, yPos);
+        yPos += 10;
+
+        // Section: AI Diagnosis Results
+        pdf.setFontSize(14);
+        pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("AI Diagnosis Results", 20, yPos);
+        yPos += 10;
+
+        data.predictions.forEach((p) => {
+            const prob = parseFloat(formatConfidence(p.probability));
+            pdf.setFontSize(11);
+            pdf.setTextColor(50, 50, 50);
+            pdf.setFont("helvetica", "bold");
+            pdf.text(p.disease, 25, yPos);
+            pdf.text(`${prob}%`, 185, yPos, { align: "right" });
+            yPos += 4;
+            
+            // Progress bar
+            pdf.setDrawColor(240, 240, 240);
+            pdf.setFillColor(245, 245, 245);
+            pdf.rect(25, yPos, 160, 3, 'F');
+            pdf.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+            pdf.rect(25, yPos, (prob / 100) * 160, 3, 'F');
+            yPos += 10;
+        });
+
+        yPos += 2;
+        pdf.setDrawColor(230, 230, 230);
+        pdf.line(20, yPos, 190, yPos);
+        yPos += 10;
+
+        // Section: Risk Assessment
+        pdf.setFontSize(14);
+        pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("Risk Assessment", 20, yPos);
+        yPos += 8;
+
+        pdf.setFontSize(11);
+        pdf.setTextColor(50, 50, 50);
+        pdf.setFont("helvetica", "normal");
+        pdf.text(`Risk Level:`, 20, yPos);
+        pdf.setFont("helvetica", "bold");
+        const isHigh = data.risk_level.includes("High");
+        pdf.setTextColor(isHigh ? 220 : 180, isHigh ? 20 : 150, 20);
+        pdf.text(data.risk_level, 45, yPos);
+        
+        pdf.setTextColor(100, 100, 100);
+        pdf.setFont("helvetica", "normal");
+        yPos += 6;
+        pdf.text("This risk level is calculated based on symptom patterns detected by the AI diagnostic model.", 20, yPos);
+        yPos += 12;
+
+        // Section: Specialist
+        pdf.setFontSize(14);
+        pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
         pdf.setFont("helvetica", "bold");
         pdf.text("Recommended Specialist", 20, yPos);
+        yPos += 8;
+
+        pdf.setFontSize(11);
+        pdf.setTextColor(50, 50, 50);
+        pdf.setFont("helvetica", "bold");
+        pdf.text(data.recommendations.specialty, 25, yPos);
+        yPos += 6;
         pdf.setFont("helvetica", "normal");
-        pdf.text(data.recommendations.specialty, 30, yPos + 7);
-        
+        pdf.setTextColor(100, 100, 100);
+        pdf.text("Based on your symptoms, consulting this specialist is recommended for further evaluation.", 20, yPos);
+        yPos += 12;
+
+        // Section: Precautions
+        pdf.setFontSize(14);
+        pdf.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("Recommended Care Instructions", 20, yPos);
+        yPos += 8;
+
+        pdf.setFontSize(11);
+        pdf.setTextColor(50, 50, 50);
+        pdf.setFont("helvetica", "normal");
+        data.precautions.forEach((pre) => {
+            pdf.text(`• ${pre}`, 25, yPos);
+            yPos += 7;
+        });
+
         // Footer
         pdf.setFontSize(10);
         pdf.setTextColor(150, 150, 150);
-        pdf.text("Generated by MediAI AI Healthcare System", 105, 280, { align: "center" });
-        pdf.text("Note: This is an AI-generated report and not a substitute for professional medical advice.", 105, 285, { align: "center" });
+        pdf.text("Generated by MediAI Healthcare System", 105, 280, { align: "center" });
+        pdf.setFontSize(8);
+        pdf.text("Disclaimer: This report is generated by an AI diagnostic system and should not replace professional medical consultation.", 105, 285, { align: "center" });
         
-        const fileName = `diagnosis-report-${new Date().toISOString().split('T')[0]}.pdf`;
+        const fileName = `MediAI-Report-${new Date().toISOString().split('T')[0]}.pdf`;
         pdf.save(fileName);
     };
 
@@ -154,11 +238,11 @@ function ResultsContent() {
 
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">AI Diagnosis Results</h1>
-                    <p className="text-gray-400 mt-2">Based on your symptoms: <span className="text-white font-medium">{symptoms.join(", ")}</span></p>
+                    <h1 className="text-3xl font-bold tracking-tight">{t("ai_diagnosis_results")}</h1>
+                    <p className="text-gray-400 mt-2">{t("based_on_symptoms")}: <span className="text-white font-medium">{symptoms.join(", ")}</span></p>
                 </div>
                 <button onClick={downloadPdf} className="flex items-center gap-2 bg-[#2563eb] hover:bg-blue-600 text-white px-6 py-2.5 rounded-xl transition-all shadow-[0_0_15px_rgba(37,99,235,0.4)]">
-                    <Download className="w-4 h-4" /> Download PDF
+                    <Download className="w-4 h-4" /> {t("download_pdf")}
                 </button>
             </div>
 
@@ -170,8 +254,8 @@ function ResultsContent() {
                             <AlertTriangle className="w-6 h-6" />
                         </div>
                         <div>
-                            <h2 className="text-2xl font-bold text-red-500 mb-2">CRITICAL EMERGENCY WARNING</h2>
-                            <p className="text-red-300 font-medium">Your symptoms indicate a possible medical emergency (e.g. Heart Attack, Stroke). Please call emergency services immediately or go to the nearest hospital right now.</p>
+                            <h2 className="text-2xl font-bold text-red-500 mb-2">{t("critical_warning")}</h2>
+                            <p className="text-red-300 font-medium">{t("emergency_desc")}</p>
                         </div>
                     </motion.div>
                 )}
@@ -183,20 +267,20 @@ function ResultsContent() {
                         <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="glass-panel p-8 rounded-3xl space-y-6">
                             <div className="flex items-center gap-3 border-b border-white/5 pb-4">
                                 <Activity className="w-6 h-6 text-[#2563eb]" />
-                                <h2 className="text-xl font-bold">Predicted Diseases</h2>
+                                <h2 className="text-xl font-bold">{t("predicted_diseases")}</h2>
                             </div>
 
                             <div className="space-y-6">
                                 {data.predictions.map((p, i) => (
                                     <div key={p.disease}>
                                         <div className="flex justify-between font-medium mb-2">
-                                            <span className="text-lg">{p.disease}</span>
-                                            <span className={i === 0 ? "text-[#00d6ff] font-bold text-xl" : "text-gray-400"}>{p.probability}%</span>
+                                            <span className="text-lg">{t(p.disease.toLowerCase().replace(/\s+/g, '_'))}</span>
+                                            <span className={i === 0 ? "text-[#00d6ff] font-bold text-xl" : "text-gray-400"}>{formatConfidence(p.probability)}%</span>
                                         </div>
                                         <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
                                             <motion.div
                                                 initial={{ width: 0 }}
-                                                animate={{ width: `${p.probability}%` }}
+                                                animate={{ width: `${formatConfidence(p.probability)}%` }}
                                                 transition={{ duration: 1, delay: 0.5 }}
                                                 className={`h-full rounded-full ${i === 0 ? 'bg-gradient-to-r from-[#2563eb] to-[#00d6ff] shadow-[0_0_15px_rgba(0,214,255,0.5)]' : 'bg-gray-600'}`}
                                             />
@@ -208,14 +292,14 @@ function ResultsContent() {
 
                         <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="glass-panel p-8 rounded-3xl">
                             <div className="flex items-center gap-3 border-b border-white/5 pb-4 mb-4">
-                                <ShieldCheck className={`w-6 h-6 ${data.risk_level === 'High Risk' ? 'text-red-500' : 'text-yellow-500'}`} />
-                                <h2 className="text-xl font-bold">Risk Assessment</h2>
+                                <ShieldCheck className={`w-6 h-6 ${data.risk_level.includes('High') ? 'text-red-500' : 'text-yellow-500'}`} />
+                                <h2 className="text-xl font-bold">{t("risk_assessment")}</h2>
                             </div>
                             <div className="flex items-center gap-4">
-                                <span className={`px-4 py-2 rounded-lg font-bold ${data.risk_level === 'High Risk' ? 'bg-red-500/20 text-red-500 border border-red-500/50' : 'bg-yellow-500/20 text-yellow-500 border border-yellow-500/50'}`}>
-                                    {data.risk_level}
+                                <span className={`px-4 py-2 rounded-lg font-bold ${(data.risk_level || 'Low').includes('High') ? 'bg-red-500/20 text-red-500 border border-red-500/50' : (data.risk_level || 'Low').includes('Medium') ? 'bg-yellow-500/20 text-yellow-500 border border-yellow-500/50' : 'bg-green-500/20 text-green-500 border border-green-500/50'}`}>
+                                    {t((data.risk_level || 'low').toLowerCase().replace(/\s+/g, '_'))}
                                 </span>
-                                <p className="text-sm text-gray-400">System confidence: high.</p>
+                                <p className="text-sm text-gray-400">{t("system_confidence_high")}</p>
                             </div>
                         </motion.div>
                     </div>
@@ -225,7 +309,7 @@ function ResultsContent() {
                         <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }} className="glass-panel p-8 rounded-3xl space-y-6">
                             <div className="flex items-center gap-3 border-b border-white/5 pb-4">
                                 <Stethoscope className="w-6 h-6 text-[#00d6ff]" />
-                                <h2 className="text-xl font-bold">Precautions</h2>
+                                <h2 className="text-xl font-bold">{t("precautions")}</h2>
                             </div>
                             <ul className="space-y-4">
                                 {data.precautions.map((p, i) => (
@@ -243,10 +327,10 @@ function ResultsContent() {
                             <div className="flex items-center gap-3 border-b border-white/5 pb-4 justify-between">
                                 <div className="flex items-center gap-3">
                                     <UserCheck className="w-6 h-6 text-green-500" />
-                                    <h2 className="text-xl font-bold">Recommendations</h2>
+                                    <h2 className="text-xl font-bold">{t("recommendations")}</h2>
                                 </div>
                                 <span className="text-xs px-2 py-1 bg-white/10 rounded text-gray-400 tracking-wider uppercase font-bold">
-                                    {data.recommendations.specialty}
+                                    {t(data.recommendations.specialty.toLowerCase().replace(/\s+/g, '_'))}
                                 </span>
                             </div>
                             <div className="space-y-4">
@@ -259,7 +343,7 @@ function ResultsContent() {
                                             <span className="font-bold text-lg">{doc}</span>
                                         </div>
                                         <Link href={`/dashboard/doctors?q=${doc}`} className="text-[#00d6ff] text-sm font-bold hover:underline">
-                                            Book
+                                            {t("book")}
                                         </Link>
                                     </div>
                                 ))}
